@@ -1,0 +1,16 @@
+#!/bin/bash
+# diktat start|stop - L2 hold-to-talk for Speed of Sound (the app itself only toggles)
+S="${XDG_RUNTIME_DIR:?}/diktat.active"
+MAX=28   # app stops by itself after 30 s with the Canary model
+exec 9>"$XDG_RUNTIME_DIR/diktat.lock"; flock -w 2 9 || exit 1
+trigger() { timeout 5 gdbus call --session --dest io.speedofsound.SpeedOfSound \
+  --object-path /io/speedofsound/SpeedOfSound --method org.gtk.Actions.Activate trigger '[]' '{}' >/dev/null; }
+age() { echo $(( $(date +%s) - $(stat -c %Y "$S") )); }
+case "$1" in
+  start) if [ -e "$S" ] && [ "$(age)" -lt "$MAX" ]; then exit 0; fi   # ignore key repeat
+         trigger && touch "$S" ;;
+  stop)  [ -e "$S" ] || exit 0
+         a=$(age); rm -f -- "$S"
+         [ "$a" -lt "$MAX" ] && trigger ;;
+  *) echo "usage: diktat start|stop" >&2; exit 2 ;;
+esac
